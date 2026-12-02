@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Бюджет BYN">
+<title>Личный бюджет BYN</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hover: #263348;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    background: var(--bg); color: var(--text); padding: env(safe-area-inset-top) 16px 90px 16px;
+  }
+  .hidden { display: none !important; }
+
+  #lockScreen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+  }
+  .pin-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 28px 24px; width: 100%; max-width: 340px; text-align: center;
+  }
+  .pin-input {
+    width: 100%; background: var(--bg); border: 2px solid var(--accent); color: var(--text);
+    font-size: 24px; letter-spacing: 8px; text-align: center; padding: 12px; border-radius: 12px; margin: 16px 0;
+  }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0; position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+  .header-center { text-align: center; }
+  h1 { font-size: 19px; margin: 0; font-weight: 700; }
+  .live-date { font-size: 12px; color: var(--accent); margin-top: 2px; font-weight: 500; }
+  .back-btn, .lock-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--accent);
+    padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .lock-btn { color: var(--muted); font-size: 13px; }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .tab {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 6px; text-align: center; cursor: pointer; transition: 0.2s;
+  }
+  .tab.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+  .tab-label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .tab-val { font-size: 13px; font-weight: 700; }
+
+  .card {
+    background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    border: 1px solid var(--border);
+  }
+  .card-title {
+    font-size: 15px; font-weight: 700; margin: 0 0 12px 0; color: var(--accent);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .chart-wrap {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    height: 110px; padding-top: 20px; gap: 4px; border-bottom: 1px solid var(--border);
+  }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+  .bar {
+    width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; transition: 0.3s; min-height: 4px;
+  }
+  .bar-label { font-size: 9px; color: var(--muted); margin-top: 6px; }
+  .progress-bg { background: var(--bg); height: 10px; border-radius: 6px; overflow: hidden; margin: 8px 0; }
+  .progress-fill { background: var(--green); height: 100%; transition: 0.3s; }
+
+  .month-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .month-btn {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 13px; text-align: left; color: var(--text); cursor: pointer; position: relative;
+  }
+  .month-btn.current-month { border: 2px solid var(--accent); }
+  .badge-now {
+    position: absolute; top: 8px; right: 8px; background: var(--accent); color: #0f172a;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+  }
+  .month-name { font-weight: 700; font-size: 14px; display: block; }
+  .month-sub { font-size: 11px; color: var(--muted); margin-top: 4px; display: block; }
+
+  .tx-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 0; border-bottom: 1px solid var(--border); gap: 8px;
+  }
+  .tx-row:last-child { border-bottom: none; }
+  .tx-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+  input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--green); flex-shrink: 0; }
+  .tx-info { display: flex; flex-direction: column; }
+  .tx-name { font-size: 14px; font-weight: 500; }
+  .tx-date { font-size: 11px; color: var(--muted); }
+  .tx-right { display: flex; align-items: center; gap: 8px; }
+  .tx-amount { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .edit-icon {
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+    padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  }
+  .inc { color: var(--green); }
+  .exp { color: var(--red); }
+  .done { opacity: 0.45; text-decoration: line-through; }
+
+  .btn-primary {
+    width: 100%; background: var(--accent); color: #0f172a; border: none;
+    padding: 12px; border-radius: 12px; font-weight: 700; font-size: 14px; margin-top: 8px; cursor: pointer;
+  }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 10px; border-radius: 10px; margin-bottom: 8px; font-size: 14px;
+  }
+  .credit-item {
+    background: var(--bg); padding: 12px; border-radius: 12px; margin-bottom: 8px;
+    border: 1px solid var(--border);
+  }
+  .credit-header { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .credit-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .small-btn {
+    border: none; padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    padding: 20px; width: 100%; max-width: 380px;
+  }
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div class="pin-box">
+    <div style="font-size: 36px; margin-bottom: 8px;">🔒</div>
+    <h2 id="pinTitle" style="margin:0 0 8px 0; font-size:19px;">Вход в бюджет</h2>
+    <p id="pinSubtitle" style="margin:0; font-size:13px; color:var(--muted);">Введите ваш личный ПИН-код</p>
+    <input type="password" inputmode="numeric" maxlength="6" id="pinField" class="pin-input" placeholder="••••">
+    <p id="pinError" style="color:var(--red); font-size:13px; margin:0 0 8px 0; min-height:18px;"></p>
+    <button class="btn-primary" onclick="handlePinSubmit()">Продолжить</button>
+  </div>
+</div>
+
+<div id="appContainer" class="hidden">
+  <header>
+    <button id="backBtn" class="back-btn hidden" onclick="goHome()">← Назад</button>
+    <div id="headerSpacer" style="width: 68px;"></div>
+    <div class="header-center">
+      <h1 id="screenTitle">Обзор бюджета</h1>
+      <div class="live-date" id="liveDateText"></div>
+    </div>
+    <button class="lock-btn" onclick="lockApp()">Выйти</button>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('balance', this)">
+      <span class="tab-label">Остаток на счете</span>
+      <span class="tab-val" id="statBalance">0 BYN</span>
+    </div>
+    <div class="tab" onclick="switchTab('income', this)">
+      <span class="tab-label">Всего денег</span>
+      <span class="tab-val inc" id="statIncome">0 BYN</span>
+    </div>
+    <div class="tab" onclick="switchTab('expense', this)">
+      <span class="tab-label">Затраты всего</span>
+      <span class="tab-val exp" id="statExpense">0 BYN</span>
+    </div>
+  </div>
+
+  <div id="homeScreen">
+    <div class="card">
+      <div class="card-title" id="tabDetailTitle">Реальный остаток по факту галочек</div>
+      <p id="tabDetailDesc" style="margin:0; font-size:13px; color:var(--muted); line-height:1.4;">
+        Учитываются только отмеченные операции. Нажмите на любой месяц ниже, чтобы отметить поступления или траты.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>📊 Аналитика свободных средств</span>
+        <span id="yearNetText" style="font-size:12px;"></span>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:4px;">
+        Плановый остаток по месяцам (Дек 26 — Ноя 27):
+      </div>
+      <div class="chart-wrap" id="analyticsChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🎯 Цели и кредиты</div>
+      <div class="credit-item">
+        <div class="credit-header">
+          <span>💍 Свадьба (к 15.05.2027)</span>
+          <span id="weddingStat" style="color:var(--green)">0 / 7 800 BYN</span>
+        </div>
+        <div class="progress-bg"><div class="progress-fill" id="weddingBar" style="width:0%"></div></div>
+        <div class="credit-meta">
+          <span>По 1 300 BYN/мес (Дек — Май)</span>
+          <span id="weddingDaysLeft"></span>
+        </div>
+      </div>
+
+      <div id="creditsList"></div>
+
+      <button class="btn-primary" onclick="toggleCreditForm()">+ Добавить кредит (напр. Bambu Lab)</button>
+      <div id="creditForm" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+        <input type="text" id="cName" placeholder="Название (например, 3D-принтер Bambu Lab)">
+        <input type="number" id="cTotal" placeholder="Общая сумма долга (BYN)">
+        <input type="number" id="cMonthly" placeholder="Ежемесячный платеж (BYN)">
+        <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:4px;">Дата следующего платежа:</label>
+        <input type="date" id="cNextDate">
+        <button class="btn-primary" style="background:var(--green)" onclick="addCredit()">Сохранить кредит</button>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin: 18px 0 10px 4px;">📅 Месяцы (Дек 2026 — Ноя 2027)</div>
+    <div class="month-grid" id="monthsGrid"></div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title">💾 Сохранность данных</div>
+      <p style="font-size:12px; color:var(--muted); margin:0 0 10px 0;">
+        Все изменения сохраняются автоматически в памяти iPhone. Вы можете скопировать резервный код данных в Заметки.
+      </p>
+      <button class="btn-primary" style="background:var(--card-hover); color:var(--text); border:1px solid var(--border);" onclick="openBackupModal()">
+        Экспорт / Импорт резервной копии
+      </button>
+    </div>
+  </div>
+
+  <div id="monthScreen" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted); font-size:13px;">Баланс месяца по плану:</span>
+        <span id="monthPlanDiff" style="font-weight:700; font-size:13px;"></span>
+      </div>
+      <div id="txList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">+ Добавить операцию в этот месяц</div>
+      <input type="text" id="newTxName" placeholder="Название (например, Премия или Покупка)">
+      <div style="display:flex; gap:8px;">
+        <input type="number" id="newTxAmount" placeholder="Сумма BYN" style="flex:2;">
+        <input type="number" id="newTxDay" placeholder="Число (1-31)" min="1" max="31" style="flex:1;">
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-primary" style="background:var(--green)" onclick="addCustomTx('inc')">+ Доход</button>
+        <button class="btn-primary" style="background:var(--red); color:#fff" onclick="addCustomTx('exp')">- Расход</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="editModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="card-title">Редактировать операцию</div>
+    <input type="text" id="editTxName" placeholder="Название">
+    <input type="number" id="editTxAmount" placeholder="Сумма BYN">
+    <input type="number" id="editTxDay" placeholder="День месяца (1-31)" min="1" max="31">
+    <select id="editTxType">
+      <option value="exp">Расход (-)</option>
+      <option value="inc">Доход (+)</option>
+    </select>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <button class="btn-primary" style="background:var(--green)" onclick="saveEditedTx()">Сохранить</button>
+      <button class="btn-primary" style="background:var(--red); color:#fff" onclick="deleteEditedTx()">Удалить</button>
+    </div>
+    <button class="btn-primary" style="background:transparent; color:var(--muted); border:1px solid var(--border);" onclick="closeEditModal()">Отмена</button>
+  </div>
+</div>
+
+<div id="backupModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="card-title">Резервная копия данных</div>
+    <p style="font-size:12px; color:var(--muted); margin:0 0 8px 0;">
+      Скопируйте этот код для сохранения или вставьте сохраненный код ниже для восстановления:
+    </p>
+    <textarea id="backupText" rows="5" style="font-size:11px; font-family:monospace;"></textarea>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-primary" onclick="copyBackup()">Скопировать</button>
+      <button class="btn-primary" style="background:var(--green)" onclick="restoreBackup()">Восстановить</button>
+    </div>
+    <button class="btn-primary" style="background:transparent; color:var(--muted); border:1px solid var(--border);" onclick="closeBackupModal()">Закрыть</button>
+  </div>
+</div>
+
+<script>
+const MONTHS_META = [
+  { id: '2026-12', short: 'Дек', name: 'Декабрь 2026', hasTv: true, hasWedding: true },
+  { id: '2027-01', short: 'Янв', name: 'Январь 2027', hasTv: false, hasWedding: true },
+  { id: '2027-02', short: 'Фев', name: 'Февраль 2027', hasTv: false, hasWedding: true },
+  { id: '2027-03', short: 'Мар', name: 'Март 2027', hasTv: false, hasWedding: true },
+  { id: '2027-04', short: 'Апр', name: 'Апрель 2027', hasTv: false, hasWedding: true },
+  { id: '2027-05', short: 'Май', name: 'Май 2027', hasTv: false, hasWedding: true },
+  { id: '2027-06', short: 'Июн', name: 'Июнь 2027', hasTv: false, hasWedding: false },
+  { id: '2027-07', short: 'Июл', name: 'Июль 2027', hasTv: false, hasWedding: false },
+  { id: '2027-08', short: 'Авг', name: 'Август 2027', hasTv: false, hasWedding: false },
+  { id: '2027-09', short: 'Сен', name: 'Сентябрь 2027', hasTv: false, hasWedding: false },
+  { id: '2027-10', short: 'Окт', name: 'Октябрь 2027', hasTv: false, hasWedding: false },
+  { id: '2027-11', short: 'Ноя', name: 'Ноябрь 2027', hasTv: false, hasWedding: false }
+];
+
+function buildInitialData() {
+  const data = { months: {}, credits: [] };
+  MONTHS_META.forEach(m => {
+    const txs = [
+      { id: m.id+'-1', day: 1, name: 'Проездной', amount: 50, type: 'exp', done: false },
+      { id: m.id+'-2', day: 11, name: 'Домашний интернет', amount: 27, type: 'exp', done: false },
+      { id: m.id+'-3', day: 15, name: 'Зарплата (основная)', amount: 2700, type: 'inc', done: false },
+      { id: m.id+'-4', day: 15, name: 'Продукты', amount: 600, type: 'exp', done: false }
+    ];
+    if (m.hasTv) {
+      txs.push({ id: m.id+'-tv', day: 16, name: 'Закрытие кредита (Телевизор)', amount: 800, type: 'exp', done: false });
+    }
+    if (m.hasWedding) {
+      txs.push({ id: m.id+'-wed', day: 15, name: 'Копилка: Свадьба', amount: 1300, type: 'exp', isWedding: true, done: false });
+    }
+    txs.push(
+      { id: m.id+'-5', day: 20, name: 'Аренда квартиры', amount: 800, type: 'exp', done: false },
+      { id: m.id+'-6', day: 25, name: 'Мобильный интернет', amount: 35, type: 'exp', done: false },
+      { id: m.id+'-7', day: 27, name: 'Зарплата (вторая часть)', amount: 500, type: 'inc', done: false },
+      { id: m.id+'-8', day: 28, name: 'Налог', amount: 52, type: 'exp', done: false }
+    );
+    txs.sort((a, b) => a.day - b.day);
+    data.months[m.id] = txs;
+  });
+  return data;
+}
+
+const STORAGE_KEY = 'byn_budget_pro_v2';
+const PIN_KEY = 'byn_budget_pin_v2';
+let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || buildInitialData();
+let currentMonthId = null;
+let editingTxIndex = null;
+
+function initLockScreen() {
+  const savedPin = localStorage.getItem(PIN_KEY);
+  if (!savedPin) {
+    document.getElementById('pinTitle').textContent = 'Создайте личный ПИН-код';
+    document.getElementById('pinSubtitle').textContent = 'Он защитит ваши финансовые данные при открытии ссылки (4–6 цифр)';
+  }
+}
+
+function handlePinSubmit() {
+  const val = document.getElementById('pinField').value.trim();
+  const savedPin = localStorage.getItem(PIN_KEY);
+  const errEl = document.getElementById('pinError');
+
+  if (!savedPin) {
+    if (val.length < 4) {
+      errEl.textContent = 'Введите минимум 4 цифры';
+      return;
+    }
+    localStorage.setItem(PIN_KEY, val);
+    unlockApp();
+  } else {
+    if (val === savedPin) {
+      unlockApp();
+    } else {
+      errEl.textContent = 'Неверный ПИН-код';
+      document.getElementById('pinField').value = '';
+    }
+  }
+}
+
+function unlockApp() {
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('appContainer').classList.remove('hidden');
+  document.getElementById('pinField').value = '';
+  document.getElementById('pinError').textContent = '';
+  updateLiveDate();
+  save();
+  renderHome();
+}
+
+function lockApp() {
+  document.getElementById('appContainer').classList.add('hidden');
+  document.getElementById('lockScreen').classList.remove('hidden');
+}
+
+function updateLiveDate() {
+  const now = new Date();
+  const options = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' };
+  const formatted = now.toLocaleDateString('ru-RU', options);
+  document.getElementById('liveDateText').textContent = 'Сегодня: ' + formatted;
+
+  const weddingDate = new Date('2027-05-15T00:00:00');
+  const diffDays = Math.ceil((weddingDate - now) / (1000 * 60 * 60 * 24));
+  const daysEl = document.getElementById('weddingDaysLeft');
+  if (diffDays > 0) {
+    daysEl.textContent = `Осталось ${diffDays} дн.`;
+  } else {
+    daysEl.textContent = 'Дата наступила!';
+  }
+}
+
+function getCurrentMonthKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  renderStats();
+}
+
+function renderStats() {
+  let totalInc = 0, totalExp = 0, weddingSaved = 0;
+  Object.values(appData.months).forEach(txs => {
+    txs.forEach(t => {
+      if (t.done) {
+        if (t.type === 'inc') totalInc += Number(t.amount);
+        else {
+          totalExp += Number(t.amount);
+          if (t.isWedding) weddingSaved += Number(t.amount);
+        }
+      }
+    });
+  });
+  const balance = totalInc - totalExp;
+  const balEl = document.getElementById('statBalance');
+  balEl.textContent = `${balance.toLocaleString('ru-RU')} BYN`;
+  balEl.style.color = balance >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('statIncome').textContent = `${totalInc.toLocaleString('ru-RU')} BYN`;
+  document.getElementById('statExpense').textContent = `${totalExp.toLocaleString('ru-RU')} BYN`;
+
+  document.getElementById('weddingStat').textContent = `${weddingSaved.toLocaleString('ru-RU')} / 7 800 BYN`;
+  const pct = Math.min(100, Math.round((weddingSaved / 7800) * 100));
+  document.getElementById('weddingBar').style.width = pct + '%';
+}
+
+function renderAnalytics() {
+  const chart = document.getElementById('analyticsChart');
+  chart.innerHTML = '';
+  let yearNet = 0;
+  const diffs = MONTHS_META.map(m => {
+    let inc = 0, exp = 0;
+    appData.months[m.id].forEach(t => {
+      if (t.type === 'inc') inc += Number(t.amount);
+      else exp += Number(t.amount);
+    });
+    const d = inc - exp;
+    yearNet += d;
+    return { short: m.short, diff: d };
+  });
+
+  const maxAbs = Math.max(...diffs.map(x => Math.abs(x.diff)), 1);
+  diffs.forEach(item => {
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    const heightPct = Math.max(8, Math.round((Math.abs(item.diff) / maxAbs) * 80));
+    const color = item.diff >= 0 ? 'var(--green)' : 'var(--red)';
+    col.innerHTML = `
+      <div class="bar" style="height:${heightPct}%; background:${color};" title="${item.diff} BYN"></div>
+      <span class="bar-label">${item.short}</span>
+    `;
+    chart.appendChild(col);
+  });
+
+  const netEl = document.getElementById('yearNetText');
+  netEl.textContent = `Итог года: ${yearNet >= 0 ? '+' : ''}${yearNet.toLocaleString('ru-RU')} BYN`;
+  netEl.style.color = yearNet >= 0 ? 'var(--green)' : 'var(--red)';
+}
+
+function renderHome() {
+  renderAnalytics();
+  const grid = document.getElementById('monthsGrid');
+  grid.innerHTML = '';
+  const nowKey = getCurrentMonthKey();
+
+  MONTHS_META.forEach(m => {
+    const txs = appData.months[m.id];
+    const doneCount = txs.filter(t => t.done).length;
+    const isNow = m.id === nowKey;
+    const btn = document.createElement('button');
+    btn.className = 'month-btn' + (isNow ? ' current-month' : '');
+    btn.onclick = () => openMonth(m.id);
+    btn.innerHTML = `
+      ${isNow ? '<span class="badge-now">Текущий</span>' : ''}
+      <span class="month-name">${m.name}</span>
+      <span class="month-sub">Отмечено: ${doneCount} из ${txs.length}</span>
+    `;
+    grid.appendChild(btn);
+  });
+  renderCredits();
+}
+
+function renderCredits() {
+  const list = document.getElementById('creditsList');
+  list.innerHTML = '';
+  appData.credits.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'credit-item';
+    div.innerHTML = `
+      <div class="credit-header">
+        <span>💳 ${c.name}</span>
+        <span>Остаток: ${Number(c.remaining).toLocaleString('ru-RU')} BYN</span>
+      </div>
+      <div class="credit-meta">
+        <span>Платеж: ${c.monthly} BYN • След: ${c.nextDate || 'не указана'}</span>
+        <div style="display:flex; gap:4px;">
+          ${c.remaining > 0 ? `<button class="small-btn" style="background:var(--green); color:#0f172a;" onclick="payCredit(${idx})">Оплатить</button>` : ''}
+          <button class="small-btn" style="background:var(--card-hover); color:var(--red);" onclick="deleteCredit(${idx})">✕</button>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+function toggleCreditForm() {
+  document.getElementById('creditForm').classList.toggle('hidden');
+}
+
+function addCredit() {
+  const name = document.getElementById('cName').value.trim();
+  const total = parseFloat(document.getElementById('cTotal').value);
+  const monthly = parseFloat(document.getElementById('cMonthly').value);
+  const nextDate = document.getElementById('cNextDate').value;
+  if (!name || isNaN(total) || isNaN(monthly)) return;
+  appData.credits.push({ name, remaining: total, monthly, nextDate });
+  document.getElementById('cName').value = '';
+  document.getElementById('cTotal').value = '';
+  document.getElementById('cMonthly').value = '';
+  toggleCreditForm();
+  save();
+  renderCredits();
+}
+
+function payCredit(idx) {
+  const c = appData.credits[idx];
+  const pay = Math.min(c.remaining, c.monthly);
+  c.remaining -= pay;
+  if (c.nextDate) {
+    const d = new Date(c.nextDate);
+    d.setMonth(d.getMonth() + 1);
+    c.nextDate = d.toISOString().split('T')[0];
+  }
+  save();
+  renderCredits();
+}
+
+function deleteCredit(idx) {
+  if (confirm('Удалить этот кредит из списка?')) {
+    appData.credits.splice(idx, 1);
+    save();
+    renderCredits();
+  }
+}
+
+function openMonth(id) {
+  currentMonthId = id;
+  const meta = MONTHS_META.find(m => m.id === id);
+  document.getElementById('screenTitle').textContent = meta.name;
+  document.getElementById('backBtn').classList.remove('hidden');
+  document.getElementById('headerSpacer').classList.add('hidden');
+  document.getElementById('homeScreen').classList.add('hidden');
+  document.getElementById('monthScreen').classList.remove('hidden');
+  renderMonthTxs();
+}
+
+function renderMonthTxs() {
+  const txs = appData.months[currentMonthId];
+  const list = document.getElementById('txList');
+  list.innerHTML = '';
+  let planInc = 0, planExp = 0;
+
+  txs.forEach((t, idx) => {
+    if (t.type === 'inc') planInc += Number(t.amount); else planExp += Number(t.amount);
+    const row = document.createElement('div');
+    row.className = 'tx-row';
+    row.innerHTML = `
+      <div class="tx-left">
+        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTx(${idx})">
+        <div class="tx-info ${t.done ? 'done' : ''}">
+          <span class="tx-name">${t.name}</span>
+          <span class="tx-date">${t.day}-е число</span>
+        </div>
+      </div>
+      <div class="tx-right">
+        <span class="tx-amount ${t.type} ${t.done ? 'done' : ''}">
+          ${t.type === 'inc' ? '+' : '-'}${Number(t.amount).toLocaleString('ru-RU')} BYN
+        </span>
+        <button class="edit-icon" onclick="openEditModal(${idx})">✎</button>
+      </div>`;
+    list.appendChild(row);
+  });
+
+  const diff = planInc - planExp;
+  const diffEl = document.getElementById('monthPlanDiff');
+  diffEl.textContent = `${diff >= 0 ? '+' : ''}${diff.toLocaleString('ru-RU')} BYN`;
+  diffEl.style.color = diff >= 0 ? 'var(--green)' : 'var(--red)';
+}
+
+function toggleTx(idx) {
+  appData.months[currentMonthId][idx].done = !appData.months[currentMonthId][idx].done;
+  save();
+  renderMonthTxs();
+}
+
+function addCustomTx(type) {
+  const name = document.getElementById('newTxName').value.trim();
+  const amount = parseFloat(document.getElementById('newTxAmount').value);
+  const dayInput = parseInt(document.getElementById('newTxDay').value, 10);
+  if (!name || isNaN(amount) || amount <= 0) return;
+  const day = (!isNaN(dayInput) && dayInput >= 1 && dayInput <= 31) ? dayInput : new Date().getDate();
+  appData.months[currentMonthId].push({
+    id: Date.now().toString(), day, name, amount, type, done: false
+  });
+  appData.months[currentMonthId].sort((a, b) => a.day - b.day);
+  document.getElementById('newTxName').value = '';
+  document.getElementById('newTxAmount').value = '';
+  document.getElementById('newTxDay').value = '';
+  save();
+  renderMonthTxs();
+}
+
+function openEditModal(idx) {
+  editingTxIndex = idx;
+  const t = appData.months[currentMonthId][idx];
+  document.getElementById('editTxName').value = t.name;
+  document.getElementById('editTxAmount').value = t.amount;
+  document.getElementById('editTxDay').value = t.day;
+  document.getElementById('editTxType').value = t.type;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.add('hidden');
+  editingTxIndex = null;
+}
+
+function saveEditedTx() {
+  if (editingTxIndex === null) return;
+  const t = appData.months[currentMonthId][editingTxIndex];
+  const name = document.getElementById('editTxName').value.trim();
+  const amount = parseFloat(document.getElementById('editTxAmount').value);
+  const day = parseInt(document.getElementById('editTxDay').value, 10);
+  const type = document.getElementById('editTxType').value;
+  if (!name || isNaN(amount) || amount <= 0) return;
+
+  t.name = name;
+  t.amount = amount;
+  t.day = (!isNaN(day) && day >= 1 && day <= 31) ? day : t.day;
+  t.type = type;
+
+  appData.months[currentMonthId].sort((a, b) => a.day - b.day);
+  closeEditModal();
+  save();
+  renderMonthTxs();
+}
+
+function deleteEditedTx() {
+  if (editingTxIndex === null) return;
+  appData.months[currentMonthId].splice(editingTxIndex, 1);
+  closeEditModal();
+  save();
+  renderMonthTxs();
+}
+
+function goHome() {
+  currentMonthId = null;
+  document.getElementById('screenTitle').textContent = 'Обзор бюджета';
+  document.getElementById('backBtn').classList.add('hidden');
+  document.getElementById('headerSpacer').classList.remove('hidden');
+  document.getElementById('monthScreen').classList.add('hidden');
+  document.getElementById('homeScreen').classList.remove('hidden');
+  renderHome();
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const title = document.getElementById('tabDetailTitle');
+  const desc = document.getElementById('tabDetailDesc');
+  if (tab === 'balance') {
+    title.textContent = 'Реальный остаток по факту галочек';
+    desc.textContent = 'Показывает разницу между реально полученными доходами и оплаченными счетами на текущий момент.';
+  } else if (tab === 'income') {
+    title.textContent = 'Всего денег получено';
+    desc.textContent = 'Сумма всех отмеченных поступлений (зарплаты 15-го и 27-го числа, а также добавленные доходы).';
+  } else {
+    title.textContent = 'Затраты всего';
+    desc.textContent = 'Сумма всех отмеченных обязательных платежей, кредитов и отложений в копилку на свадьбу.';
+  }
+}
+
+function openBackupModal() {
+  document.getElementById('backupText').value = JSON.stringify(appData);
+  document.getElementById('backupModal').classList.remove('hidden');
+}
+
+function closeBackupModal() {
+  document.getElementById('backupModal').classList.add('hidden');
+}
+
+function copyBackup() {
+  const el = document.getElementById('backupText');
+  el.select();
+  navigator.clipboard.writeText(el.value);
+  alert('Резервный код скопирован! Сохраните его в Заметки.');
+}
+
+function restoreBackup() {
+  try {
+    const parsed = JSON.parse(document.getElementById('backupText').value);
+    if (parsed && parsed.months) {
+      appData = parsed;
+      save();
+      renderHome();
+      closeBackupModal();
+      alert('Данные успешно восстановлены!');
+    } else {
+      alert('Неверный формат резервного кода.');
+    }
+  } catch (e) {
+    alert('Ошибка при чтении кода. Проверьте, что скопировали его полностью.');
+  }
+}
+
+initLockScreen();
+</script>
+</body>
+</html>
